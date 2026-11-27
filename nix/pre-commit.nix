@@ -51,6 +51,10 @@
               '';
               language = "system";
               pass_filenames = true;
+              # The generated parser is tracked on purpose (consumers that
+              # take the grammar as a git dependency compile it without the
+              # tree-sitter CLI), and it is far above the limit.
+              excludes = [ "^src/parser\\.c$" ];
             };
 
             # Tree-sitter grammar generation (requires node)
