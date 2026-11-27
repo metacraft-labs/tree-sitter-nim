@@ -611,3 +611,389 @@ import ../b/c, ../../d
           (import_path
             (symbol
               (identifier))))))))
+
+==================
+command continued after a line-ending comma
+==================
+
+echo a,
+  b
+
+---
+
+(source_file
+  (simple_stmt_line
+    (simple_stmt
+      (expr_stmt
+        (expression
+          (command_expr
+            (postfix_expr
+              (postfixable_primary
+                (symbol
+                  (identifier))))
+            (command_first_arg
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))))))))))))))))
+            (command_arg
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))))))))))))))))))))))
+
+==================
+commands continued after line-ending commas, one after another
+==================
+
+echo a,
+  b
+foo x,
+  y
+
+---
+
+(source_file
+  (simple_stmt_line
+    (simple_stmt
+      (expr_stmt
+        (expression
+          (command_expr
+            (postfix_expr
+              (postfixable_primary
+                (symbol
+                  (identifier))))
+            (command_first_arg
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))))))))))))))))
+            (command_arg
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier))))))))))))))))))))))
+  (simple_stmt_line
+    (simple_stmt
+      (expr_stmt
+        (expression
+          (command_expr
+            (postfix_expr
+              (postfixable_primary
+                (symbol
+                  (identifier))))
+            (command_first_arg
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))))))))))))))))
+            (command_arg
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))))))))))))))))))))))
+
+==================
+commands continued after line-ending commas inside suites
+==================
+
+proc f() =
+  if c: echo a,
+    b
+  foo x,
+    y
+  z()
+
+---
+
+(source_file
+  (compound_stmt
+    (routine_definition
+      (routine_kind)
+      (exported_symbol
+        (symbol
+          (identifier)))
+      (param_list)
+      (compound_stmt
+        (if_stmt
+          (expression
+            (infix_expression
+              (assign_expr
+                (op2_expr
+                  (or_expr
+                    (and_expr
+                      (cmp_expr
+                        (range_expr
+                          (amp_expr
+                            (add_expr
+                              (mul_expr
+                                (pow_expr
+                                  (prefix_expr
+                                    (postfix_expr
+                                      (postfixable_primary
+                                        (symbol
+                                          (identifier)))))))))))))))))
+          (inline_stmt_list
+            (simple_stmt
+              (expr_stmt
+                (expression
+                  (command_expr
+                    (postfix_expr
+                      (postfixable_primary
+                        (symbol
+                          (identifier))))
+                    (command_first_arg
+                      (infix_expression
+                        (assign_expr
+                          (op2_expr
+                            (or_expr
+                              (and_expr
+                                (cmp_expr
+                                  (range_expr
+                                    (amp_expr
+                                      (add_expr
+                                        (mul_expr
+                                          (pow_expr
+                                            (prefix_expr
+                                              (postfix_expr
+                                                (postfixable_primary
+                                                  (symbol
+                                                    (identifier)))))))))))))))))
+                    (command_arg
+                      (infix_expression
+                        (assign_expr
+                          (op2_expr
+                            (or_expr
+                              (and_expr
+                                (cmp_expr
+                                  (range_expr
+                                    (amp_expr
+                                      (add_expr
+                                        (mul_expr
+                                          (pow_expr
+                                            (prefix_expr
+                                              (postfix_expr
+                                                (postfixable_primary
+                                                  (symbol
+                                                    (identifier))))))))))))))))))))))))
+      (simple_stmt_line
+        (simple_stmt
+          (expr_stmt
+            (expression
+              (command_expr
+                (postfix_expr
+                  (postfixable_primary
+                    (symbol
+                      (identifier))))
+                (command_first_arg
+                  (infix_expression
+                    (assign_expr
+                      (op2_expr
+                        (or_expr
+                          (and_expr
+                            (cmp_expr
+                              (range_expr
+                                (amp_expr
+                                  (add_expr
+                                    (mul_expr
+                                      (pow_expr
+                                        (prefix_expr
+                                          (postfix_expr
+                                            (postfixable_primary
+                                              (symbol
+                                                (identifier)))))))))))))))))
+                (command_arg
+                  (infix_expression
+                    (assign_expr
+                      (op2_expr
+                        (or_expr
+                          (and_expr
+                            (cmp_expr
+                              (range_expr
+                                (amp_expr
+                                  (add_expr
+                                    (mul_expr
+                                      (pow_expr
+                                        (prefix_expr
+                                          (postfix_expr
+                                            (postfixable_primary
+                                              (symbol
+                                                (identifier))))))))))))))))))))))
+      (simple_stmt_line
+        (simple_stmt
+          (expr_stmt
+            (expression
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))
+                                        (call_suffix)))))))))))))))))))))
+
+==================
+routine header with its pragma on a deeper line and no body
+==================
+
+# tsnimtest: xfail-nim
+# The pragma line reads as a pragma statement of its own; the Nim parser
+# attaches it to the routine. The routine after it keeps its body.
+proc c(h: int)
+    {.importjs: "x".}
+proc r(f: R;
+    c: int): int =
+  discard
+
+---
+
+(source_file
+  (comment)
+  (comment)
+  (comment)
+  (compound_stmt
+    (routine_definition
+      (routine_kind)
+      (exported_symbol
+        (symbol
+          (identifier)))
+      (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (qualified_identifier
+              (symbol
+                (identifier))))))))
+  (compound_stmt
+    (pragma_block
+      (pragma
+        (pragma_item
+          (symbol
+            (identifier))
+          (expression
+            (infix_expression
+              (assign_expr
+                (op2_expr
+                  (or_expr
+                    (and_expr
+                      (cmp_expr
+                        (range_expr
+                          (amp_expr
+                            (add_expr
+                              (mul_expr
+                                (pow_expr
+                                  (prefix_expr
+                                    (postfix_expr
+                                      (postfixable_primary
+                                        (literal
+                                          (string_literal)))))))))))))))))))))
+  (compound_stmt
+    (routine_definition
+      (routine_kind)
+      (exported_symbol
+        (symbol
+          (identifier)))
+      (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (qualified_identifier
+              (symbol
+                (identifier)))))
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (qualified_identifier
+              (symbol
+                (identifier))))))
+      (type_expr
+        (qualified_identifier
+          (symbol
+            (identifier))))
+      (simple_stmt_line
+        (simple_stmt
+          (discard_stmt))))))

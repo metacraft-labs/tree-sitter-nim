@@ -3479,7 +3479,7 @@
                 "name": "body",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_equals_suite"
+                  "name": "_proc_body"
                 }
               },
               {
@@ -3489,6 +3489,68 @@
           }
         ]
       }
+    },
+    "_proc_body": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "="
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_proc_inline_body_start"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "inline_stmt_list"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_newline"
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_newline"
+                },
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_newline"
+                  }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_indent"
+                },
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_statement"
+                  }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_dedent"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     "generic_params": {
       "type": "SEQ",
@@ -8097,6 +8159,10 @@
     {
       "type": "SYMBOL",
       "name": "_op10_pow"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_proc_inline_body_start"
     }
   ],
   "inline": [],

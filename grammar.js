@@ -95,6 +95,9 @@ module.exports = grammar({
     $._op8_add, // + - ~ | multi-char operators
     $._op9_mul, // * / % \ multi-char operators
     $._op10_pow, // $ ^ multi-char operators
+    // Zero-width, at the start of a proc literal's same-line body: tells the
+    // scanner that such a body is open on this line (see _proc_body).
+    $._proc_inline_body_start,
   ],
 
   extras: ($) => [$._ws, $._soft_newline, $.comment],
@@ -791,7 +794,28 @@ module.exports = grammar({
           field("params", $.param_list),
           optional(seq(":", field("return_type", $.type_expr))),
           optional(field("pragmas", $.pragma)),
-          optional(field("body", $._equals_suite)),
+          optional(field("body", $._proc_body)),
+        ),
+      ),
+
+    // A proc literal's body: an _equals_suite whose same-line form starts
+    // with a zero-width marker. The marker lets the scanner tell such a body,
+    // which a comma ending the line closes (`g(proc(): int = a,` and the
+    // next argument on the next line), from a command continued after such a
+    // comma (`echo a,`), where the NEWLINE that ends the body would cut the
+    // command: the parser's valid-token sets do not tell the two apart.
+    _proc_body: ($) =>
+      seq(
+        "=",
+        choice(
+          seq($._proc_inline_body_start, $.inline_stmt_list, $._newline),
+          seq(
+            $._newline,
+            repeat($._newline),
+            $._indent,
+            repeat($._statement),
+            $._dedent,
+          ),
         ),
       ),
 

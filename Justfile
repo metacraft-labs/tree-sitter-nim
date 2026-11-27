@@ -31,6 +31,9 @@ test:
     @nim c -f -r --hints:off tests/nim/test_byte_fidelity.nim
     @nim c -r --hints:off tests/nim/test_nimcache_is_worktree_local.nim
     @echo ""
+    @echo "=== Scanner Termination Tests ==="
+    @nim c -r --hints:off tests/nim/test_scanner_terminates.nim
+    @echo ""
     @echo "=== Parity Tests (CST-to-AST vs Nim compiler) ==="
     @if [ -z "{{nim_compiler_path}}" ]; then \
         echo "Warning: Cannot find Nim compiler sources. Skipping parity tests."; \

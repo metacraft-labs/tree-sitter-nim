@@ -22,12 +22,21 @@ enum TokenType {
   OP8_ADD,         // + - ~ | operators
   OP9_MUL,         // * / % \ operators
   OP10_POW,        // $ ^ operators
+  // Zero-width, at the start of a proc literal's same-line body. It records
+  // that such a body is open on this line, so that a comma ending the line
+  // ends it (`g(proc(): int = a,`): the NEWLINE that ends the body is equally
+  // valid after a command's argument (`echo a,` and the rest on the next
+  // line), and the parser's valid-token sets do not tell the two apart.
+  PROC_INLINE_BODY_START,
 };
 
 #define NO_COLUMN 0xFFFF
+// The deepest indentation stack the scanner keeps; its length must fit in
+// the one byte that serialize writes for it.
+#define MAX_INDENTS 255
 
 typedef struct {
-  uint16_t indents[256];
+  uint16_t indents[MAX_INDENTS];
   uint16_t indent_len;
   uint16_t pending_dedents;
   bool pending_indent;
@@ -38,10 +47,18 @@ typedef struct {
   // ends its line, and that NEWLINE was consumed before the suite's body
   // ended; the scanner then supplies it, zero-width, after the DEDENTs.
   bool after_dedent;
-  // The column at which a NEWLINE was last supplied before a closing
-  // bracket or a line-ending comma (NO_COLUMN when none since the last
-  // DEDENT or line end), so that one NEWLINE is supplied per suite there.
-  uint16_t closer_col;
+  // The column at which the scanner last supplied a zero-width NEWLINE
+  // (NO_COLUMN when none since the last line end or the last DEDENT, other
+  // than one at the end of the input). Every zero-width NEWLINE below
+  // is supplied only when this guard allows it, and sets it: a NEWLINE on
+  // its own is a valid (empty) statement, so a rule that could supply one
+  // again at the same position would make the parser accept an unbounded
+  // run of empty statements there. One field for all the rules, so that
+  // no rule can re-arm another.
+  uint16_t zw_newline_col;
+  // True from a PROC_INLINE_BODY_START until the end of its line, or until
+  // a zero-width NEWLINE at a closing bracket or a comma ends the body.
+  bool proc_body_open;
 } Scanner;
 
 // Check if character is a valid operator character
@@ -59,6 +76,13 @@ static bool is_operator_char(int32_t c) {
 
 static void advance(TSLexer *lexer, bool skip) { lexer->advance(lexer, skip); }
 static bool is_newline(int32_t c) { return c == '\n' || c == '\r'; }
+
+static void reset_state(Scanner *s) {
+  memset(s, 0, sizeof(*s));
+  s->indents[0] = 0;
+  s->indent_len = 1;
+  s->zw_newline_col = NO_COLUMN;
+}
 
 static void consume_newline(TSLexer *lexer) {
   if (lexer->lookahead == '\r') {
@@ -286,9 +310,7 @@ static bool scan_operator(TSLexer *lexer, const bool *valid) {
 
 void *tree_sitter_nim_external_scanner_create(void) {
   Scanner *s = (Scanner *)calloc(1, sizeof(Scanner));
-  s->indents[0] = 0;
-  s->indent_len = 1;
-  s->closer_col = NO_COLUMN;
+  if (s) reset_state(s);
   return s;
 }
 
@@ -304,8 +326,9 @@ unsigned tree_sitter_nim_external_scanner_serialize(void *payload, char *buffer)
   buffer[i++] = (char)(s->pending_indent ? 1 : 0);
   buffer[i++] = (char)(s->eof_newline_emitted ? 1 : 0);
   buffer[i++] = (char)(s->after_dedent ? 1 : 0);
-  buffer[i++] = (char)(s->closer_col & 0xFF);
-  buffer[i++] = (char)(s->closer_col >> 8);
+  buffer[i++] = (char)(s->zw_newline_col & 0xFF);
+  buffer[i++] = (char)(s->zw_newline_col >> 8);
+  buffer[i++] = (char)(s->proc_body_open ? 1 : 0);
 
   for (unsigned j = 0; j < s->indent_len; j++) {
     buffer[i++] = (char)(s->indents[j] & 0xFF);
@@ -316,7 +339,12 @@ unsigned tree_sitter_nim_external_scanner_serialize(void *payload, char *buffer)
 
 void tree_sitter_nim_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
   Scanner *s = (Scanner *)payload;
-  if (length < 7) return;
+  // The runtime passes no state (length 0) to reset the scanner, at the
+  // start of a parse and before any external token was scanned; the state
+  // of the last scan must not leak into it.
+  // https://tree-sitter.github.io/tree-sitter/creating-parsers/4-external-scanners.html#deserialize
+  reset_state(s);
+  if (length < 8) return;
 
   unsigned i = 0;
   s->indent_len = (uint8_t)buffer[i++];
@@ -324,10 +352,12 @@ void tree_sitter_nim_external_scanner_deserialize(void *payload, const char *buf
   s->pending_indent = buffer[i++] != 0;
   s->eof_newline_emitted = buffer[i++] != 0;
   s->after_dedent = buffer[i++] != 0;
-  s->closer_col = (uint16_t)(uint8_t)buffer[i++];
-  s->closer_col |= (uint16_t)((uint8_t)buffer[i++] << 8);
+  s->zw_newline_col = (uint16_t)(uint8_t)buffer[i++];
+  s->zw_newline_col |= (uint16_t)((uint8_t)buffer[i++] << 8);
+  s->proc_body_open = buffer[i++] != 0;
 
   if (s->indent_len == 0) s->indent_len = 1;
+  if (s->indent_len > MAX_INDENTS) s->indent_len = MAX_INDENTS;
 
   for (unsigned j = 0; j < s->indent_len && i + 1 < length; j++) {
     uint16_t lo = (uint8_t)buffer[i++];
@@ -406,6 +436,19 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
   bool recovering = valid[INDENT] && valid[DEDENT] && valid[NEWLINE] &&
                     valid[OP0_ARROW] && valid[OP10_POW];
 
+  // A deeper line that opens no suite (a routine header's pragma on a line
+  // of its own, `proc p(h: int)` and then `{.importjs: "...".}`): the parser
+  // takes no INDENT at its first token, so the indentation that the line
+  // start pushed comes off the stack again. Kept, it would queue a DEDENT
+  // at the next line at the outer column that no suite takes, and the rule
+  // below that supplies a NEWLINE before queued DEDENTs would fire inside
+  // the statements after it. INDENT is valid only right after a NEWLINE, so
+  // the first token of the line is where the parser decides.
+  if (s->pending_indent && !valid[INDENT] && !recovering) {
+    s->pending_indent = false;
+    if (s->indent_len > 1) s->indent_len--;
+  }
+
   // Emit queued INDENT/DEDENT tokens first
   if (s->pending_indent && valid[INDENT]) {
     s->pending_indent = false;
@@ -415,15 +458,18 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
   if (s->pending_dedents > 0 && valid[DEDENT]) {
     s->pending_dedents--;
     s->after_dedent = true;
+    s->zw_newline_col = NO_COLUMN;
     lexer->result_symbol = DEDENT;
     return true;
   }
   // A statement whose inline suite took the line's NEWLINE
   // (`onCleanup proc() = x` as the last line of a suite) still needs its
   // own NEWLINE before the queued DEDENTs.
+  // Once per line (or per DEDENT), not once per column: a later token of the
+  // same line needs none.
   if (s->pending_dedents > 0 && !recovering && valid[NEWLINE] &&
-      !valid[DEDENT] && s->closer_col != NO_COLUMN - 1) {
-    s->closer_col = NO_COLUMN - 1;
+      !valid[DEDENT] && s->zw_newline_col == NO_COLUMN) {
+    s->zw_newline_col = (uint16_t)lexer->get_column(lexer);
     lexer->mark_end(lexer);
     lexer->result_symbol = NEWLINE;
     return true;
@@ -442,9 +488,11 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
   if (s->after_dedent && !recovering && valid[NEWLINE] && !valid[DEDENT] &&
       lexer->lookahead != 0 && !is_newline(lexer->lookahead) &&
       lexer->get_column(lexer) == s->indents[s->indent_len - 1] &&
+      s->zw_newline_col != lexer->get_column(lexer) &&
       !continues_construct(lexer)) {
     // Zero-width: continues_construct marked the end before it peeked.
     s->after_dedent = false;
+    s->zw_newline_col = s->indents[s->indent_len - 1];
     lexer->result_symbol = NEWLINE;
     return true;
   }
@@ -458,46 +506,67 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
   if (!recovering && (lexer->lookahead == ')' || lexer->lookahead == ']' ||
                       lexer->lookahead == '}')) {
     uint16_t col = (uint16_t)lexer->get_column(lexer);
-    if (valid[NEWLINE] && s->closer_col != col) {
-      s->closer_col = col;
+    if (valid[NEWLINE] && s->zw_newline_col != col) {
+      s->zw_newline_col = col;
+      s->proc_body_open = false;
       lexer->mark_end(lexer);
       lexer->result_symbol = NEWLINE;
       return true;
     }
-    if (valid[DEDENT] && s->closer_col == col && s->indent_len > 1) {
+    if (valid[DEDENT] && s->zw_newline_col == col && s->indent_len > 1) {
       s->indent_len--;
-      s->closer_col = NO_COLUMN;
+      s->zw_newline_col = NO_COLUMN;
       lexer->mark_end(lexer);
       lexer->result_symbol = DEDENT;
       return true;
     }
   }
 
-  // The same at a comma that ends a line: `f(proc(): T = x,` (NEWLINE only)
-  // and `f(proc(v) =` with a body whose last line ends in `,` (NEWLINE, then
-  // DEDENTs while the next line is indented less than the suite). A comma
-  // inside brackets does not reach here (no NEWLINE is valid there); a
-  // command continued after a line-ending comma (`echo a,` and the rest on
-  // the next line) would be cut, and is not supported.
+  // The same at a comma that ends a line. A proc literal's same-line body
+  // (`g(proc(): int = a,`) ends there: its statement gets the NEWLINE. An
+  // indented suite (`f(proc(v) =` and a body whose last line ends in `,`)
+  // ends there when the next line is indented less than the suite: its last
+  // statement gets its NEWLINE, then the suite its DEDENT, while the next
+  // line is indented less than the suite then current. Otherwise the comma
+  // continues the statement (`echo a,` with the rest on the next line, which
+  // Nim requires to be indented deeper than the statement) and nothing is
+  // supplied. A comma inside brackets and outside a suite does not reach
+  // here: no NEWLINE is valid there. A same-line suite of a statement
+  // (`if c: echo a,`) does not end at the comma either.
   if (!recovering && lexer->lookahead == ',' && (valid[NEWLINE] || valid[DEDENT])) {
     uint16_t col = (uint16_t)lexer->get_column(lexer);
     lexer->mark_end(lexer);
     int next_indent = indent_after_line_end_comma(lexer);
-    if (next_indent >= 0 && valid[NEWLINE] && s->closer_col != col) {
-      // An inline suite (`proc(): T = x,`) needs only the NEWLINE.
-      s->closer_col = col;
+    if (next_indent < 0) return false;
+    bool suite_ends = next_indent < s->indents[s->indent_len - 1];
+    if (valid[NEWLINE] && s->zw_newline_col != col &&
+        (s->proc_body_open || suite_ends)) {
+      s->zw_newline_col = col;
+      s->proc_body_open = false;
       lexer->result_symbol = NEWLINE;
       return true;
     }
-    if (next_indent >= 0 && next_indent < s->indents[s->indent_len - 1]) {
-      if (valid[DEDENT] && s->closer_col == col) {
-        s->indent_len--;
-        s->closer_col = NO_COLUMN;
-        lexer->result_symbol = DEDENT;
-        return true;
-      }
+    if (suite_ends && valid[DEDENT] && s->zw_newline_col == col && s->indent_len > 1) {
+      s->indent_len--;
+      s->zw_newline_col = NO_COLUMN;
+      lexer->result_symbol = DEDENT;
+      return true;
     }
     return false;
+  }
+
+  // At the first token of a proc literal's same-line body (the parser
+  // accepts the marker only there). Zero-width; the blanks before it are
+  // skipped. A comment or the end of the line or input means no same-line
+  // body: fall through to the rules below.
+  if (valid[PROC_INLINE_BODY_START] && !recovering) {
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') advance(lexer, true);
+    if (lexer->lookahead != 0 && lexer->lookahead != '#' && !is_newline(lexer->lookahead)) {
+      lexer->mark_end(lexer);
+      s->proc_body_open = true;
+      lexer->result_symbol = PROC_INLINE_BODY_START;
+      return true;
+    }
   }
 
   // Comments
@@ -534,7 +603,8 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
 
   // Newline handling
   if (is_newline(lexer->lookahead)) {
-    s->closer_col = NO_COLUMN;
+    s->zw_newline_col = NO_COLUMN;
+    s->proc_body_open = false;
     consume_newline(lexer);
     lexer->mark_end(lexer);
 
@@ -557,7 +627,7 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
 
       if (!blank && !comment_only) {
         if (indent > current) {
-          if (s->indent_len < 256) {
+          if (s->indent_len < MAX_INDENTS) {
             s->indents[s->indent_len++] = (uint16_t)indent;
             s->pending_indent = true;
           }

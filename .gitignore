@@ -28,6 +28,7 @@ tests/nim/test_runner
 tests/nim/test_byte_fidelity
 tests/nim/nim_parser_bridge
 tests/nim/test_nimcache_is_worktree_local
+tests/nim/test_scanner_terminates
 ast/nim/dump_pnode
 
 # Repro development environment cache
