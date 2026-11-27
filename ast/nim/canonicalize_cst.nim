@@ -1877,9 +1877,19 @@ proc canonicalize*(node: Node, source: string, profile: CanonProfile = cpNim): J
     var hasBracket = false
     var bracketStartIdx = -1
 
+    # A relative path (`./a`, `../a/b`, `../../a`) starts with `.`, `..` and
+    # `/` tokens. Nim lexes that run as one prefix operator applied to the
+    # first symbol: `../a/b` is Infix("/", Prefix("../", a), b).
+    var relativePrefix = ""
+    var seenSymbol = false
+
     for i in 0 ..< node.childCount:
       let child = node.child(i)
+      if not seenSymbol and child.nodeType in [".", "..", "/"]:
+        relativePrefix.add child.nodeType
+        continue
       if child.nodeType == "symbol":
+        seenSymbol = true
         items.add SymOrSep(isSymbol: true, symbol: canonicalize(child, source, profile))
       elif child.nodeType == "string_literal":
         # String path like "path/to/module"
@@ -1904,6 +1914,14 @@ proc canonicalize*(node: Node, source: string, profile: CanonProfile = cpNim): J
         symbols.add item.symbol
       else:
         separators.add item.separator
+
+    if relativePrefix.len > 0 and symbols.len > 0:
+      symbols[0] = %*{
+        "kind": "Prefix",
+        "operator": relativePrefix,
+        "operand": symbols[0],
+        "span": newSpan(node)
+      }
 
     if symbols.len == 0:
       result = %*{"kind": "Empty"}

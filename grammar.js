@@ -216,11 +216,19 @@ module.exports = grammar({
     import_path: ($) =>
       choice($.string_literal, $._import_path_simple, $._import_path_bracket),
 
+    // A path relative to the importing module: ./a, ../a/b, ../../a.
+    _import_path_relative: (_) => repeat1(seq(choice(".", ".."), "/")),
+
     _import_path_simple: ($) =>
-      seq($.symbol, repeat(seq(choice(".", "/"), $.symbol))),
+      seq(
+        optional($._import_path_relative),
+        $.symbol,
+        repeat(seq(choice(".", "/"), $.symbol)),
+      ),
 
     _import_path_bracket: ($) =>
       seq(
+        optional($._import_path_relative),
         $.symbol,
         repeat(seq(choice(".", "/"), $.symbol)),
         "/",
@@ -254,16 +262,19 @@ module.exports = grammar({
     // -------------------------------
     // Compound statements (suite-based)
     // -------------------------------
+    // `if`, `try`, `case` and `block` statements also read as expression
+    // statements once the scanner supplies the NEWLINE that ends a line whose
+    // last part is a suite (see the scanner); the statement reading wins.
     compound_stmt: ($) =>
       choice(
         $.pragma_block,
-        $.if_stmt,
+        prec.dynamic(1, $.if_stmt),
         $.when_stmt,
         $.while_stmt,
         $.for_stmt,
-        $.try_stmt,
-        $.case_stmt,
-        $.block_stmt,
+        prec.dynamic(1, $.try_stmt),
+        prec.dynamic(1, $.case_stmt),
+        prec.dynamic(1, $.block_stmt),
         $.static_stmt,
         $.defer_stmt,
         $.asm_stmt,
@@ -380,13 +391,20 @@ module.exports = grammar({
         optional(":"),
         $._newline,
         repeat($._newline),
-        $._indent,
-        // Require at least one of_branch
-        repeat($._newline),
-        $.of_branch,
-        repeat(choice($.of_branch, $._newline)),
-        optional(seq($.else_branch, repeat($._newline))),
-        $._dedent,
+        choice(
+          // The branches indented under `case`.
+          seq(
+            $._indent,
+            // Require at least one of_branch
+            repeat($._newline),
+            $.of_branch,
+            repeat(choice($.of_branch, $._newline)),
+            optional(seq($.else_branch, repeat($._newline))),
+            $._dedent,
+          ),
+          // The branches at the column of `case`, the usual Nim layout.
+          seq($.of_branch, repeat($.of_branch), optional($.else_branch)),
+        ),
       ),
 
     of_branch: ($) => seq("of", $.expression_list, $._colon_suite),
