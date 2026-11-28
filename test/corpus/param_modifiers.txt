@@ -90,3 +90,270 @@ proc h(s: sink seq[int]) = discard
       body: (inline_stmt_list
         (simple_stmt
           (discard_stmt))))))
+
+==================
+lent parameter modifier
+==================
+
+proc h(s: lent seq[int]) = discard
+
+---
+
+(source_file
+  (compound_stmt
+    (routine_definition
+      kind: (routine_kind)
+      name: (exported_symbol
+        (symbol
+          (identifier)))
+      params: (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (lent_type
+              base: (type_expr
+                (generic_type
+                  name: (qualified_identifier
+                    (symbol
+                      (identifier)))
+                  (type_arg
+                    (type_expr
+                      (qualified_identifier
+                        (symbol
+                          (identifier)))))))))))
+      body: (inline_stmt_list
+        (simple_stmt
+          (discard_stmt))))))
+
+==================
+parameter named sink
+==================
+
+proc f(sink: Sink[string]) = discard
+
+---
+
+(source_file
+  (compound_stmt
+    (routine_definition
+      kind: (routine_kind)
+      name: (exported_symbol
+        (symbol
+          (identifier)))
+      params: (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (generic_type
+              name: (qualified_identifier
+                (symbol
+                  (identifier)))
+              (type_arg
+                (type_expr
+                  (qualified_identifier
+                    (symbol
+                      (identifier)))))))))
+      body: (inline_stmt_list
+        (simple_stmt
+          (discard_stmt))))))
+
+==================
+parameter named lent
+==================
+
+proc f(lent: int) = discard
+
+---
+
+(source_file
+  (compound_stmt
+    (routine_definition
+      kind: (routine_kind)
+      name: (exported_symbol
+        (symbol
+          (identifier)))
+      params: (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (qualified_identifier
+              (symbol
+                (identifier))))))
+      body: (inline_stmt_list
+        (simple_stmt
+          (discard_stmt))))))
+
+==================
+parameters named sink and lent in one group
+==================
+
+proc f(sink, lent: int) = discard
+
+---
+
+(source_file
+  (compound_stmt
+    (routine_definition
+      kind: (routine_kind)
+      name: (exported_symbol
+        (symbol
+          (identifier)))
+      params: (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (symbol
+            (identifier))
+          (type_expr
+            (qualified_identifier
+              (symbol
+                (identifier))))))
+      body: (inline_stmt_list
+        (simple_stmt
+          (discard_stmt))))))
+
+==================
+proc literal argument with a parameter named sink
+==================
+
+proc f(c: C): S =
+  fromCallbacks(proc(sink: Sink[string]): Uninstall =
+    install(c, sink))
+
+---
+
+(source_file
+  (compound_stmt
+    (routine_definition
+      kind: (routine_kind)
+      name: (exported_symbol
+        (symbol
+          (identifier)))
+      params: (param_list
+        (param_decl
+          (symbol
+            (identifier))
+          (type_expr
+            (qualified_identifier
+              (symbol
+                (identifier))))))
+      return_type: (type_expr
+        (qualified_identifier
+          (symbol
+            (identifier))))
+      body: (simple_stmt_line
+        (simple_stmt
+          (expr_stmt
+            (expression
+              (infix_expression
+                (assign_expr
+                  (op2_expr
+                    (or_expr
+                      (and_expr
+                        (cmp_expr
+                          (range_expr
+                            (amp_expr
+                              (add_expr
+                                (mul_expr
+                                  (pow_expr
+                                    (prefix_expr
+                                      (postfix_expr
+                                        (postfixable_primary
+                                          (symbol
+                                            (identifier)))
+                                        (call_suffix
+                                          (argument
+                                            (expression
+                                              (infix_expression
+                                                (assign_expr
+                                                  (op2_expr
+                                                    (or_expr
+                                                      (and_expr
+                                                        (cmp_expr
+                                                          (range_expr
+                                                            (amp_expr
+                                                              (add_expr
+                                                                (mul_expr
+                                                                  (pow_expr
+                                                                    (prefix_expr
+                                                                      (postfix_expr
+                                                                        (expression_form_primary
+                                                                          (proc_expr
+                                                                            params: (param_list
+                                                                              (param_decl
+                                                                                (symbol
+                                                                                  (identifier))
+                                                                                (type_expr
+                                                                                  (generic_type
+                                                                                    name: (qualified_identifier
+                                                                                      (symbol
+                                                                                        (identifier)))
+                                                                                    (type_arg
+                                                                                      (type_expr
+                                                                                        (qualified_identifier
+                                                                                          (symbol
+                                                                                            (identifier)))))))))
+                                                                            return_type: (type_expr
+                                                                              (qualified_identifier
+                                                                                (symbol
+                                                                                  (identifier))))
+                                                                            body: (simple_stmt_line
+                                                                              (simple_stmt
+                                                                                (expr_stmt
+                                                                                  (expression
+                                                                                    (infix_expression
+                                                                                      (assign_expr
+                                                                                        (op2_expr
+                                                                                          (or_expr
+                                                                                            (and_expr
+                                                                                              (cmp_expr
+                                                                                                (range_expr
+                                                                                                  (amp_expr
+                                                                                                    (add_expr
+                                                                                                      (mul_expr
+                                                                                                        (pow_expr
+                                                                                                          (prefix_expr
+                                                                                                            (postfix_expr
+                                                                                                              (postfixable_primary
+                                                                                                                (symbol
+                                                                                                                  (identifier)))
+                                                                                                              (call_suffix
+                                                                                                                (argument
+                                                                                                                  (expression
+                                                                                                                    (infix_expression
+                                                                                                                      (assign_expr
+                                                                                                                        (op2_expr
+                                                                                                                          (or_expr
+                                                                                                                            (and_expr
+                                                                                                                              (cmp_expr
+                                                                                                                                (range_expr
+                                                                                                                                  (amp_expr
+                                                                                                                                    (add_expr
+                                                                                                                                      (mul_expr
+                                                                                                                                        (pow_expr
+                                                                                                                                          (prefix_expr
+                                                                                                                                            (postfix_expr
+                                                                                                                                              (postfixable_primary
+                                                                                                                                                (symbol
+                                                                                                                                                  (identifier))))))))))))))))))
+                                                                                                                (argument
+                                                                                                                  (expression
+                                                                                                                    (infix_expression
+                                                                                                                      (assign_expr
+                                                                                                                        (op2_expr
+                                                                                                                          (or_expr
+                                                                                                                            (and_expr
+                                                                                                                              (cmp_expr
+                                                                                                                                (range_expr
+                                                                                                                                  (amp_expr
+                                                                                                                                    (add_expr
+                                                                                                                                      (mul_expr
+                                                                                                                                        (pow_expr
+                                                                                                                                          (prefix_expr
+                                                                                                                                            (postfix_expr
+                                                                                                                                              (postfixable_primary
+                                                                                                                                                (symbol
+                                                                                                                                                  (identifier))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

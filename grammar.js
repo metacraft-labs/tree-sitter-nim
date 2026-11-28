@@ -852,8 +852,8 @@ module.exports = grammar({
     // Nim supports: proc f(a, b: int; c: string) for grouping params
     param_list: ($) =>
       seq("(", paramSep($.param_decl), optional(choice(",", ";")), ")"),
-    // Parameter declaration with optional modifiers (var, out, sink, lent)
-    // Examples: proc f(var x: int), proc g(out y: int), proc h(sink s: string)
+    // Parameter declaration: names, optional type, optional default.
+    // The leading `param_modifier` below is tolerated, not Nim syntax.
     param_decl: ($) =>
       seq(
         optional(field("modifier", $.param_modifier)),
@@ -862,8 +862,20 @@ module.exports = grammar({
         optional(seq("=", $.expression)),
       ),
 
-    // Parameter modifiers that change calling conventions
-    param_modifier: (_) => choice("var", "out", "sink", "lent"),
+    // A leading parameter modifier, `proc f(var x: int)`.
+    //
+    // Nim has no such form: its parser rejects it with "the syntax is
+    // 'parameter: var T', not 'var parameter: T'" (compiler/parser.nim,
+    // parseParamList), and writes every modifier in the type instead
+    // (`x: var T`, `y: out T`, `s: sink T`, `v: lent T`), which `var_type`,
+    // `out_type`, `sink_type` and `lent_type` parse. The rule is kept only
+    // for reserved words, which can never name a parameter, so tolerating
+    // them cannot misread valid code. `sink` and `lent` are not reserved
+    // (https://nim-lang.org/docs/manual.html#lexical-analysis-identifiers-amp-keywords),
+    // so `proc f(sink: Sink[T])` names a parameter `sink`; accepting them
+    // here made the parser read that `sink` as a modifier and insert a
+    // missing name after it.
+    param_modifier: (_) => choice("var", "out"),
 
     // -------------------------------
     // Expressions
